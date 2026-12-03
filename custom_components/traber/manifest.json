@@ -1,20 +1,20 @@
 {
   "domain": "traber",
   "name": "Traber",
-  "version": "1.0.0rc1",
-  "config_flow": true,
-  "documentation": "https://github.com/Levtos/traber",
-  "issue_tracker": "https://github.com/Levtos/traber/issues",
-  "codeowners": [
-    "@levtos-codex"
-  ],
   "after_dependencies": [
     "recorder"
   ],
+  "codeowners": [
+    "@levtos-codex"
+  ],
+  "config_flow": true,
   "dependencies": [
     "websocket_api"
   ],
+  "documentation": "https://github.com/Levtos/traber",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Levtos/traber/issues",
   "requirements": [],
-  "single_config_entry": true
+  "single_config_entry": true,
+  "version": "1.0.0rc1"
 }
