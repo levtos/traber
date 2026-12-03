@@ -1,0 +1,47 @@
+name: Traber CI
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  hassfest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235
+  hacs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa
+        with:
+          category: integration
+          comment: 'false'
+          # Custom HACS source. These checks apply to default catalog listings.
+          ignore: images license topics
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Levtos/prisma
+          ref: 395348e94259eb5e9fe365fcbea58f0460acb8a2 # v1.0.0rc2
+          path: .prisma
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: '3.14.5'
+      - run: uvx ruff@0.16.10 check custom_components tests
+      - run: uvx ruff@0.16.10 format --check custom_components tests
+      - name: Test this Traber with pinned Prisma
+        run: |
+          rm -rf .prisma/custom_components/traber
+          mkdir -p .prisma/custom_components
+          cp -a custom_components/traber .prisma/custom_components/
+          cp tests/test_*.py .prisma/tests/
+          cp -a tests/fixtures/ha_interface .prisma/tests/fixtures/
+          cd .prisma
+          uv venv .ha-venv
+          uv pip install --python .ha-venv/bin/python homeassistant==2026.10.0 asyncpg==0.32.0 pydantic==2.12.5 pytest==9.0.2 pytest-asyncio==1.3.0
+          .ha-venv/bin/python -m pytest --strict-markers -q tests/test_bridge_kernel.py tests/test_alpha9_service_channel.py tests/test_bridge_structure.py

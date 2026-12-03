@@ -3,8 +3,8 @@
   "name": "Traber",
   "version": "1.0.0rc1",
   "config_flow": true,
-  "documentation": "https://github.com/Levtos/wuschel",
-  "issue_tracker": "https://github.com/Levtos/wuschel/issues",
+  "documentation": "https://github.com/Levtos/traber",
+  "issue_tracker": "https://github.com/Levtos/traber/issues",
   "codeowners": [
     "@levtos-codex"
   ],
