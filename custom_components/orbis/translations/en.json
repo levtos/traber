@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Orbis",
+        "description": "Connect Prisma to Home Assistant. Orbis takes over the existing setup from a disabled Traber entry."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one bridge instance is allowed.",
+      "legacy_active": "Disable Traber first. Remove only the old download, keep its entry and restart Home Assistant after installing Orbis."
+    }
+  },
+  "issues": {
+    "prisma_entity_id_conflict": {
+      "title": "Prisma entity ID is already in use",
+      "description": "Orbis could not rename `{old_entity_id}` to `{new_entity_id}`. Free the target ID and reload the Orbis entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Return to Traber",
+        "description": "Confirm to disable Orbis and return sensors and devices to the old Traber entry. Orbis buttons stay disabled."
+      }
+    },
+    "abort": {
+      "no_legacy": "No disabled Traber entry found.",
+      "rollback_failed": "Could not return the entries. Keep Traber disabled. Check the entries and reload Orbis.",
+      "returned": "Returned the entries. Download the previous Traber version, restart Home Assistant and enable only Traber."
+    }
+  }
+}

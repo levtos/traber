@@ -4,7 +4,7 @@ import asyncio
 from datetime import timedelta
 from uuid import uuid4
 
-import voluptuous as vol
+import probatio as vol
 
 FEATURE = "context_registration_v1"
 TIMEOUT_S = 30
@@ -41,7 +41,7 @@ class ContextIngress:
             return
         for future in self.pending.values():
             if not future.done():
-                # Wuschel may already have committed the request.
+                # Prisma may already have committed the request.
                 future.set_result({"status": "unknown_result", "reason": "disconnected"})
         self.pending.clear()
         self.owner = self.installation = self.send = None

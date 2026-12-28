@@ -1,4 +1,4 @@
-"""Traber subscription and package boundaries."""
+"""Orbis subscription and package boundaries."""
 
 import ast
 from pathlib import Path
@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_bridge_has_no_domain_or_await_in_subscription():
-    path = ROOT / "custom_components/traber/__init__.py"
+    path = ROOT / "custom_components/orbis/__init__.py"
     tree = ast.parse(path.read_text())
     subscribe = next(
         n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "subscribe"

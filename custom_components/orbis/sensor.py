@@ -2,11 +2,13 @@
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from .projection import Projection
 
-KEY = "traber_projection"
+KEY = "orbis_projection"
 DISPLAY_PRECISION = {
     "%": 0,
     "°C": 1,
@@ -44,7 +46,14 @@ async def async_setup_entry(hass, entry, async_add_entities):
             identity = (projection.installation_id, contract_id)
             if identity not in known:
                 known.add(identity)
-                additions.append(ContractSensor(projection, *identity))
+                sensor = ContractSensor(projection, *identity)
+                assert sensor.unique_id is not None
+                registry = er.async_get(hass)
+                registered = registry.async_get_entity_id("sensor", "orbis", sensor.unique_id)
+                row = registry.async_get(registered) if registered else None
+                if row and row.device_id:
+                    sensor.device_entry = dr.async_get(hass).async_get(row.device_id)
+                additions.append(sensor)
         if additions:
             async_add_entities(additions)
 

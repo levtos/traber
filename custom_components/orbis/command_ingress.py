@@ -53,7 +53,7 @@ class CommandIngress:
                 raise ValueError
         except ValueError, TypeError:
             return {"request_id": identity, "status": "invalid_arguments"}
-        if self.owner is None:
+        if self.owner is None or self.send is None:
             return {"request_id": identity, "status": "disconnected"}
         for key, (_, _, expires) in tuple(self.completed.items()):
             if expires <= self.now():

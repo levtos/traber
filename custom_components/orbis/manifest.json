@@ -1,6 +1,6 @@
 {
-  "domain": "traber",
-  "name": "Traber",
+  "domain": "orbis",
+  "name": "Orbis",
   "after_dependencies": [
     "recorder"
   ],

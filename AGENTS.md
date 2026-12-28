@@ -1,4 +1,4 @@
-# Traber
+# Orbis
 
 Follow the [working rules](https://github.com/Levtos/control/blob/main/docs/workflow/working-rules.md),
 the [Codex bootstrap](https://github.com/Levtos/control/blob/main/docs/workflow/codex-bootstrap.md)
