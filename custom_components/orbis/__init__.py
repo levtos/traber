@@ -68,6 +68,7 @@ async def async_setup_entry(hass, entry):
     hass.data["orbis_projection"] = projection
     ingress = CommandIngress(HA_EPOCH_ID, dt_util.utcnow)
     registration = ContextIngress(HA_EPOCH_ID, dt_util.utcnow)
+    projection.ingress = ingress
 
     async def send_command(call):
         return await ingress.call(dict(call.data))
@@ -201,6 +202,7 @@ async def async_setup_entry(hass, entry):
                     "contract_projection_fields",
                     PRISMA_ENTITY_IDS,
                     "command_ingress_v1",
+                    "command_buttons_v1",
                     FEATURE,
                 ]
                 if selected == 2
@@ -262,9 +264,12 @@ async def async_setup_entry(hass, entry):
         else:
             registration.detach(connection)
 
+        projection.notify_buttons()
+
         def unsubscribe():
             ingress.detach(connection)
             registration.detach(connection)
+            projection.notify_buttons()
 
         connection.subscriptions[msg["id"]] = unsubscribe
         connection.send_result(msg["id"])
@@ -487,6 +492,7 @@ async def async_setup_entry(hass, entry):
             vol.Required("epoch_id"): str,
             vol.Required("publication_seq"): int,
             vol.Required("contracts"): list,
+            vol.Optional("buttons"): list,
         }
     )
     @websocket_api.require_admin
@@ -503,9 +509,9 @@ async def async_setup_entry(hass, entry):
         connection.send_result(msg["id"], {"applied": applied})
 
     websocket_api.async_register_command(hass, project_contracts)
-    await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
+    await hass.config_entries.async_forward_entry_setups(entry, ["sensor", "button"])
     return True
 
 
 async def async_unload_entry(hass, entry):
-    return await hass.config_entries.async_unload_platforms(entry, ["sensor"])
+    return await hass.config_entries.async_unload_platforms(entry, ["sensor", "button"])

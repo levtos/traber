@@ -494,7 +494,7 @@ async def test_projected_sensor_uses_real_ha_state_engine(tmp_path, monkeypatch,
     )
     entry = SimpleNamespace(async_on_unload=unload.append)
     await async_setup_entry(hass, entry)
-    forward_platforms.assert_awaited_once_with(entry, ["sensor"])
+    forward_platforms.assert_awaited_once_with(entry, ["sensor", "button"])
     await setup_sensor(hass, entry, entities.extend)
     connection = SimpleNamespace(
         user=SimpleNamespace(is_admin=True),

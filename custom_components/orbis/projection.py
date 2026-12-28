@@ -8,9 +8,52 @@ from time import perf_counter
 from uuid import UUID
 
 
+def checked_buttons(items):
+    """Validate the additive wire shape before replacing any cached row."""
+    if not isinstance(items, list) or len(items) > 384:
+        raise ValueError("button_count_invalid")
+    buttons = {}
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {
+            "key",
+            "name",
+            "available",
+            "contract_id",
+            "command",
+            "arguments",
+        }:
+            raise ValueError("button_row_invalid")
+        key = item["key"]
+        args = item["arguments"]
+        if (
+            not isinstance(key, str)
+            or not re.fullmatch(r"[a-z0-9_]{1,48}:[a-z0-9_]{1,48}", key)
+            or key in buttons
+            or not isinstance(item["name"], str)
+            or not 1 <= len(item["name"].strip()) <= 128
+            or type(item["available"]) is not bool
+            or not isinstance(item["contract_id"], str)
+            or not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_.-]{1,127}", item["contract_id"])
+            or item["command"] != "button_gesture"
+            or not isinstance(args, dict)
+            or set(args) != {"source", "button", "gesture"}
+            or not all(
+                isinstance(value, str) and re.fullmatch(r"[a-z][a-z0-9_]{0,47}", value)
+                for value in args.values()
+            )
+            or args["source"] != key.partition(":")[0]
+        ):
+            raise ValueError("button_descriptor_invalid")
+        buttons[key] = copy.deepcopy(item)
+    return buttons
+
+
 class Projection:
     def __init__(self, now=perf_counter, schedule=None):
         self.rows = {}
+        self.buttons = {}
+        self.ingress = None
+        self.button_listeners = set()
         self.entity_prefix = "wuschel"
         self.installation_id = None
         self.epoch_id = None
@@ -42,7 +85,13 @@ class Projection:
             and self.now() - self.disconnected_at < self.grace_seconds
         )
 
+    def notify_buttons(self):
+        for listener in tuple(self.button_listeners):
+            listener()
+
     def notify(self, changed=None):
+        if changed is None:
+            self.notify_buttons()
         for listener in tuple(self.listeners):
             listener()
         for contract_id, listeners in tuple(self.sensor_listeners.items()):
@@ -61,6 +110,7 @@ class Projection:
             raise ValueError("projection_sequence_invalid")
         if self.connected and self.owner is not owner:
             raise ValueError("projection_connection_conflict")
+        buttons = checked_buttons(payload.get("buttons", []))
         rows = payload.get("contracts")
         if not isinstance(rows, list) or len(rows) > 256:
             raise ValueError("projection_selection_invalid")
@@ -168,6 +218,8 @@ class Projection:
                 if json.dumps(self.rows.get(key), sort_keys=True)
                 != json.dumps(checked.get(key), sort_keys=True)
             }
+        buttons_changed = buttons != self.buttons and changed is not None
+        self.buttons = buttons
         self.owner = owner
         self.installation_id, self.epoch_id, self.sequence = installation_id, epoch, sequence
         self.rows, self.connected = checked, True
@@ -184,6 +236,8 @@ class Projection:
             self.expiry.cancel()
             self.expiry = None
         self.notify(None if was_stale else changed)
+        if buttons_changed and not was_stale:
+            self.notify_buttons()
         return True
 
     def disconnect(self, owner):
