@@ -1,10 +1,11 @@
 """Admin-only transport. No quality, normalization, retention or domain state."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from uuid import uuid4
 
-import voluptuous as vol
+import probatio as vol
 from homeassistant.components import websocket_api
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import SupportsResponse, callback
@@ -19,11 +20,11 @@ from homeassistant.util import dt as dt_util
 
 from .command_ingress import CommandIngress
 from .context_ingress import FEATURE, SCHEMA, ContextIngress
+from .migration import DOMAIN, async_take_over
 from .projection import Projection
 from .service_channel import OPERATIONS, ServiceChannel
 from .source_metadata import refresh_action, source_metadata
 
-DOMAIN = "traber"
 PRISMA_ENTITY_IDS = "prisma_entity_ids"
 HA_EPOCH_ID = str(uuid4())
 VERSION = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))[
@@ -59,11 +60,12 @@ def async_migrate_prisma_entity_ids(hass, config_entry):
 
 
 async def async_setup_entry(hass, entry):
-    active = set()
-    channels = {}
+    migrated = await async_take_over(hass, entry)
+    active: set[Callable[[], None]] = set()
+    channels: dict[int, ServiceChannel] = {}
     hass.data[DOMAIN] = active
     projection = Projection(hass.loop.time, hass.loop.call_later)
-    hass.data["traber_projection"] = projection
+    hass.data["orbis_projection"] = projection
     ingress = CommandIngress(HA_EPOCH_ID, dt_util.utcnow)
     registration = ContextIngress(HA_EPOCH_ID, dt_util.utcnow)
 
@@ -106,7 +108,7 @@ async def async_setup_entry(hass, entry):
         ingress.detach(ingress.owner)
         hass.services.async_remove(DOMAIN, "send_command")
         hass.data.pop(DOMAIN, None)
-        hass.data.pop("traber_projection", None)
+        hass.data.pop("orbis_projection", None)
         projection.disconnect(projection.owner)
         for channel in channels.values():
             channel.close()
@@ -116,6 +118,23 @@ async def async_setup_entry(hass, entry):
 
     entry.async_on_unload(unload)
 
+    def bridge_command(schema):
+        """One admin handler per command, with the old wire spelling for pinned Prisma."""
+
+        def decorate(handler):
+            @callback
+            def legacy(hass, connection, msg):
+                return handler(hass, connection, msg)
+
+            alias = dict(schema)
+            alias["type"] = schema["type"].replace("orbis/", "traber/", 1)
+            websocket_api.async_register_command(
+                hass, websocket_api.websocket_command(alias)(legacy)
+            )
+            return websocket_api.websocket_command(schema)(handler)
+
+        return decorate
+
     async def execute(domain, service, data, response):
         if domain == "refresh":
             domain, service, data = refresh_action(hass, service, data)
@@ -124,7 +143,7 @@ async def async_setup_entry(hass, entry):
         )
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/negotiate",
             vol.Required("supported_versions"): [int],
@@ -189,7 +208,7 @@ async def async_setup_entry(hass, entry):
             },
         )
 
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/service_call",
             vol.Required("protocol_version"): int,
@@ -210,7 +229,7 @@ async def async_setup_entry(hass, entry):
         connection.send_result(msg["id"], await channel.call(request))
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/command_subscribe",
             vol.Required("installation_id"): str,
@@ -251,7 +270,7 @@ async def async_setup_entry(hass, entry):
         connection.send_result(msg["id"])
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/command_result",
             vol.Required("request_id"): str,
@@ -265,7 +284,7 @@ async def async_setup_entry(hass, entry):
             return
         connection.send_result(msg["id"])
 
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/context_register_result",
             vol.Required("request_id"): str,
@@ -284,7 +303,7 @@ async def async_setup_entry(hass, entry):
     websocket_api.async_register_command(hass, command_result)
 
     @callback
-    @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/info"})
+    @bridge_command({vol.Required("type"): f"{DOMAIN}/info"})
     @websocket_api.require_admin
     def info(hass, connection, msg):
         if DOMAIN not in hass.data:
@@ -301,7 +320,7 @@ async def async_setup_entry(hass, entry):
         )
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/subscribe",
             vol.Required("protocol_version"): int,
@@ -325,7 +344,8 @@ async def async_setup_entry(hass, entry):
             if msg["protocol_version"] != 2 or channel is None or not channel.installation_id:
                 connection.send_error(msg["id"], "invalid_arguments", "Installation ID required")
                 return
-            async_migrate_prisma_entity_ids(hass, entry)
+            if not migrated:
+                async_migrate_prisma_entity_ids(hass, entry)
             projection.entity_prefix = "prisma"
         entities = tuple(dict.fromkeys(msg["entity_ids"]))
         reports = tuple(
@@ -436,7 +456,7 @@ async def async_setup_entry(hass, entry):
     websocket_api.async_register_command(hass, info)
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {vol.Required("type"): f"{DOMAIN}/source_metadata", vol.Required("entity_ids"): [str]}
     )
     @websocket_api.require_admin
@@ -460,7 +480,7 @@ async def async_setup_entry(hass, entry):
     websocket_api.async_register_command(hass, subscribe)
 
     @callback
-    @websocket_api.websocket_command(
+    @bridge_command(
         {
             vol.Required("type"): f"{DOMAIN}/project_contracts",
             vol.Required("installation_id"): str,

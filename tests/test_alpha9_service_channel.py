@@ -8,8 +8,8 @@ from uuid import uuid4
 import pytest
 
 spec = importlib.util.spec_from_file_location(
-    "traber_service_channel",
-    Path(__file__).parents[1] / "custom_components/traber/service_channel.py",
+    "orbis_service_channel",
+    Path(__file__).parents[1] / "custom_components/orbis/service_channel.py",
 )
 assert spec and spec.loader
 module = importlib.util.module_from_spec(spec)

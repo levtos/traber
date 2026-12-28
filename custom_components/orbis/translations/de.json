@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Orbis",
+        "description": "Verbinde Prisma mit Home Assistant. Falls du Traber deaktiviert hast, übernimmt Orbis die vorhandene Einrichtung."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Es ist nur eine Bridge-Instanz erlaubt.",
+      "legacy_active": "Deaktiviere zuerst Traber. Entferne nur den alten Download, lass den Eintrag bestehen und starte Home Assistant nach der Installation von Orbis neu."
+    }
+  },
+  "issues": {
+    "prisma_entity_id_conflict": {
+      "title": "Entitäts-ID für Prisma ist belegt",
+      "description": "Orbis konnte `{old_entity_id}` nicht in `{new_entity_id}` umbenennen. Gib die Ziel-ID frei und lade den Orbis-Eintrag neu."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zurück zu Traber",
+        "description": "Wenn du bestätigst, wird Orbis deaktiviert. Deine Sensoren und Geräte gehen an den bisherigen Traber-Eintrag zurück. Die Orbis-Knöpfe bleiben deaktiviert."
+      }
+    },
+    "abort": {
+      "no_legacy": "Kein deaktivierter Traber-Eintrag vorhanden.",
+      "rollback_failed": "Rückgabe fehlgeschlagen. Aktiviere Traber nicht. Prüfe die Einträge und lade Orbis erneut.",
+      "returned": "Die Rückgabe ist abgeschlossen. Lade jetzt die frühere Traber-Version herunter, starte Home Assistant neu und aktiviere nur Traber."
+    }
+  }
+}

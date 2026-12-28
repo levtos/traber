@@ -25,9 +25,9 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
-from custom_components.traber import async_migrate_prisma_entity_ids, async_setup_entry
-from custom_components.traber.service_channel import Rejected
-from custom_components.traber.source_metadata import refresh_action, source_metadata
+from custom_components.orbis import async_migrate_prisma_entity_ids, async_setup_entry
+from custom_components.orbis.service_channel import Rejected
+from custom_components.orbis.source_metadata import refresh_action, source_metadata
 
 
 @pytest.mark.ha
@@ -65,9 +65,7 @@ async def test_reverse_command_service_uses_real_ha_service_and_admin_session(
     commands["command_subscribe"](hass, connection, {"id": 3, "installation_id": installation})
     data = {"contract_id": "fixture.sleep", "command": "confirm_sleep"}
     task = asyncio.create_task(
-        hass.services.async_call(
-            "traber", "send_command", data, blocking=True, return_response=True
-        )
+        hass.services.async_call("orbis", "send_command", data, blocking=True, return_response=True)
     )
     await asyncio.wait_for(arrived.wait(), 5)
     assert len(events) == 1 and events[0]["kind"] == "command_request"
@@ -89,23 +87,23 @@ async def test_reverse_command_service_uses_real_ha_service_and_admin_session(
     connection.subscriptions[3]()
     assert (
         await hass.services.async_call(
-            "traber", "send_command", data, blocking=True, return_response=True
+            "orbis", "send_command", data, blocking=True, return_response=True
         )
     )["status"] == "disconnected"
     # Switch Manager can invoke the same service without asking for a response.
-    assert await hass.services.async_call("traber", "send_command", data, blocking=True) is None
+    assert await hass.services.async_call("orbis", "send_command", data, blocking=True) is None
     unload[0]()
-    assert not hass.services.has_service("traber", "send_command")
+    assert not hass.services.has_service("orbis", "send_command")
 
 
 @pytest.mark.ha
 async def test_real_ha_registers_actions_for_two_engines(tmp_path, monkeypatch, runtime, config):
-    from custom_components.traber.context_ingress import ContextIngress
+    from custom_components.orbis.context_ingress import ContextIngress
     from tests.test_manual_change import connected, values
 
     adapter = await connected(runtime, config)
     monkeypatch.setattr(
-        "custom_components.traber.ContextIngress",
+        "custom_components.orbis.ContextIngress",
         lambda epoch, clock: ContextIngress(epoch, runtime.clock.now_utc),
     )
     hass = kernel(tmp_path)
@@ -143,7 +141,7 @@ async def test_real_ha_registers_actions_for_two_engines(tmp_path, monkeypatch, 
     )
     with pytest.raises(Unauthorized):
         await hass.services.async_call(
-            "traber",
+            "orbis",
             "register_context",
             {"context_id": "rejected", "producer_id": "fixture.one"},
             blocking=True,
@@ -186,7 +184,7 @@ async def test_real_ha_registers_actions_for_two_engines(tmp_path, monkeypatch, 
         assert values(runtime)["value"]["status"] == "unknown"
         receipt = asyncio.create_task(
             hass.services.async_call(
-                "traber",
+                "orbis",
                 "register_context",
                 {"context_id": current.context.id, "producer_id": producer},
                 blocking=True,
@@ -211,7 +209,7 @@ async def test_real_ha_registers_actions_for_two_engines(tmp_path, monkeypatch, 
     connection.subscriptions[2]()
     assert (
         await hass.services.async_call(
-            "traber",
+            "orbis",
             "register_context",
             {"context_id": "detached", "producer_id": "fixture.one"},
             blocking=True,
@@ -219,7 +217,7 @@ async def test_real_ha_registers_actions_for_two_engines(tmp_path, monkeypatch, 
         )
     ) == {"status": "rejected", "reason": "disconnected"}
     unload[0]()
-    assert not hass.services.has_service("traber", "register_context")
+    assert not hass.services.has_service("orbis", "register_context")
 
 
 def kernel(tmp_path):
@@ -228,10 +226,10 @@ def kernel(tmp_path):
     return hass
 
 
-async def add_traber_entry(hass, monkeypatch):
+async def add_orbis_entry(hass, monkeypatch):
     entry = ConfigEntry(
-        domain="traber",
-        title="Traber",
+        domain="orbis",
+        title="Orbis",
         source="user",
         version=1,
         minor_version=1,
@@ -252,9 +250,9 @@ async def test_projection_writes_only_changed_contracts_in_real_ha(tmp_path, mon
 
     from homeassistant import bootstrap
 
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
-    from custom_components.traber.sensor import async_setup_entry as setup_sensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
+    from custom_components.orbis.sensor import async_setup_entry as setup_sensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
@@ -262,7 +260,7 @@ async def test_projection_writes_only_changed_contracts_in_real_ha(tmp_path, mon
     assert await async_setup_component(hass, "sensor", {})
     now, expiry, writes, sensors = [0.0], [], [], []
     projection = Projection(lambda: now[0], lambda delay, callback: expiry.append(callback))
-    hass.data["traber_projection"] = projection
+    hass.data["orbis_projection"] = projection
     original_write = ContractSensor.async_write_ha_state
 
     @callback
@@ -479,7 +477,7 @@ async def test_calendar_events_crosses_real_ha_calendar_service_schema(tmp_path,
 
 @pytest.mark.ha
 async def test_projected_sensor_uses_real_ha_state_engine(tmp_path, monkeypatch, forward_platforms):
-    from custom_components.traber.sensor import async_setup_entry as setup_sensor
+    from custom_components.orbis.sensor import async_setup_entry as setup_sensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
@@ -541,7 +539,7 @@ async def test_projected_sensor_uses_real_ha_state_engine(tmp_path, monkeypatch,
     connection.subscriptions[1]()
     assert hass.states.get(sensor.entity_id).state == "unknown"
     assert hass.states.get(sensor.entity_id).attributes["status"] == "stale"
-    projection = hass.data["traber_projection"]
+    projection = hass.data["orbis_projection"]
     projection.now = lambda: projection.disconnected_at + 121
     projection.notify()
     assert hass.states.get(sensor.entity_id).state == "unavailable"
@@ -550,27 +548,27 @@ async def test_projected_sensor_uses_real_ha_state_engine(tmp_path, monkeypatch,
 
 
 @pytest.mark.ha
-async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, monkeypatch):
+async def test_new_orbis_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, monkeypatch):
     from homeassistant import bootstrap
 
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.sensor import ContractSensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
     assert await bootstrap.async_load_base_functionality(hass)
-    entry = await add_traber_entry(hass, monkeypatch)
+    entry = await add_orbis_entry(hass, monkeypatch)
     registry = er.async_get(hass)
     installation = str(uuid4())
     existing = registry.async_get_or_create(
         "sensor",
-        "traber",
+        "orbis",
         f"{installation}:fixture.existing",
         config_entry=entry,
         suggested_object_id="wuschel_fixture_existing_2",
     )
     disabled = registry.async_get_or_create(
         "binary_sensor",
-        "traber",
+        "orbis",
         f"{installation}:fixture.disabled",
         config_entry=entry,
         suggested_object_id="wuschel_fixture_disabled",
@@ -578,7 +576,7 @@ async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, mo
     )
     blocked = registry.async_get_or_create(
         "sensor",
-        "traber",
+        "orbis",
         f"{installation}:fixture.blocked",
         config_entry=entry,
         suggested_object_id="wuschel_fixture_blocked",
@@ -592,7 +590,7 @@ async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, mo
     # Even a state without a registry entry reserves its ID.
     state_conflict = registry.async_get_or_create(
         "sensor",
-        "traber",
+        "orbis",
         f"{installation}:fixture.state",
         config_entry=entry,
         suggested_object_id="wuschel_fixture_state",
@@ -619,7 +617,7 @@ async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, mo
     assert "prisma_entity_ids" in results[1]["features"]
     subscribe = {"id": 2, "protocol_version": 2, "entity_ids": []}
     commands["subscribe"](hass, connection, subscribe)
-    projection = hass.data["traber_projection"]
+    projection = hass.data["orbis_projection"]
     assert (
         ContractSensor(projection, installation, "fixture.new").entity_id
         == "sensor.wuschel_fixture_new"
@@ -640,7 +638,7 @@ async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, mo
     assert registry.async_get(state_conflict.entity_id) == state_conflict
     assert registry.async_get(unrelated.entity_id) == unrelated
     issues = ir.async_get(hass)
-    issue = issues.async_get_issue("traber", f"prisma_entity_id_conflict_{blocked.id}")
+    issue = issues.async_get_issue("orbis", f"prisma_entity_id_conflict_{blocked.id}")
     assert issue.translation_placeholders == {
         "old_entity_id": blocked.entity_id,
         "new_entity_id": unrelated.entity_id,
@@ -655,7 +653,7 @@ async def test_new_traber_keeps_b40_ids_until_prisma_app_subscribes(tmp_path, mo
     registry.async_remove(unrelated.entity_id)
     commands["subscribe"](hass, connection, {**subscribe, "id": 5, "prisma_entity_ids": True})
     assert registry.async_get(unrelated.entity_id).unique_id == blocked.unique_id
-    assert issues.async_get_issue("traber", f"prisma_entity_id_conflict_{blocked.id}") is None
+    assert issues.async_get_issue("orbis", f"prisma_entity_id_conflict_{blocked.id}") is None
 
 
 @pytest.mark.ha
@@ -672,10 +670,10 @@ async def test_recorder_history_survives_prisma_entity_rename(tmp_path, monkeypa
     assert await async_setup_component(hass, "recorder", {"recorder": {}})
     await hass.async_start()
     try:
-        entry = await add_traber_entry(hass, monkeypatch)
+        entry = await add_orbis_entry(hass, monkeypatch)
         old = er.async_get(hass).async_get_or_create(
             "sensor",
-            "traber",
+            "orbis",
             f"{uuid4()}:fixture.history",
             config_entry=entry,
             suggested_object_id="wuschel_fixture_history",
@@ -706,8 +704,8 @@ async def test_recorder_history_survives_prisma_entity_rename(tmp_path, monkeypa
 async def test_paused_projection_expires_on_open_socket_and_same_snapshot_recovers(tmp_path):
     from homeassistant import bootstrap
 
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
@@ -767,8 +765,8 @@ async def test_b23_live_size_reload_restart_reprojects_all_entities_under_ten_se
     from homeassistant import bootstrap
 
     from core_contracts.adapters.ha import BridgeAdapter
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
     from dev.fake_ha import FakeHA
     from tests.test_b23_acceptance import ha_states, scale_runtime, wait_for
 
@@ -855,8 +853,8 @@ async def test_b23_state_format_and_raw_values_in_real_ha(
 ):
     from homeassistant import bootstrap
 
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
@@ -945,7 +943,7 @@ async def test_real_state_reported_callback_and_unsubscribe(tmp_path, monkeypatc
         )
         connection.subscriptions.pop(number)()
     assert len(unload) == 1
-    assert len(hass.data["traber"]) == 1
+    assert len(hass.data["orbis"]) == 1
     connection.subscriptions.pop(1)()
     count = len(events)
     hass.states.async_set("sensor.fixture", "on")
@@ -976,7 +974,7 @@ async def test_v2_negotiation_manifest_admin_services_and_context(tmp_path, monk
     )
     commands["info"](hass, connection, {"id": 1})
     manifest = json.loads(
-        (Path(__file__).parents[1] / "custom_components/traber/manifest.json").read_text()
+        (Path(__file__).parents[1] / "custom_components/orbis/manifest.json").read_text()
     )
     assert results[1]["bridge_version"] == manifest["version"]
     assert results[1]["protocol_version"] == 1
@@ -1186,8 +1184,8 @@ async def test_companion_refresh_uses_registered_device_only_and_metadata_prefer
 async def test_multifield_projection_sensor_attributes_in_real_ha_kernel(tmp_path):
     from homeassistant import bootstrap
 
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)
@@ -1415,8 +1413,8 @@ async def test_frozen_ha_interface_v1(tmp_path):
     from homeassistant import bootstrap
 
     from core_contracts.ha_projection import snapshot
-    from custom_components.traber.projection import Projection
-    from custom_components.traber.sensor import ContractSensor
+    from custom_components.orbis.projection import Projection
+    from custom_components.orbis.sensor import ContractSensor
 
     hass = kernel(tmp_path)
     loader.async_setup(hass)

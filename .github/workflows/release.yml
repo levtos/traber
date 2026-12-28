@@ -1,4 +1,4 @@
-name: Release Traber
+name: Release Orbis
 on:
   push:
     tags: ['v*']
@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git merge-base --is-ancestor HEAD origin/main
-          version="$(jq -er .version custom_components/traber/manifest.json)"
+          version="$(jq -er .version custom_components/orbis/manifest.json)"
           test "$GITHUB_REF_NAME" = "v$version"
           awk -v heading="## $version" '
             $0 == heading { entry = 1; next }
@@ -29,4 +29,4 @@ jobs:
             entry { print }
           ' CHANGELOG.md > release-notes.md
           grep -q '[^[:space:]]' release-notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Traber $version" --notes-file release-notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Orbis $version" --notes-file release-notes.md

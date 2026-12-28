@@ -22,7 +22,12 @@ def companion_service(hass, entity_id):
         if registered and registered.config_entry_id
         else None
     )
-    if entry is None or entry.domain != "mobile_app" or registered.platform != "mobile_app":
+    if (
+        registered is None
+        or entry is None
+        or entry.domain != "mobile_app"
+        or registered.platform != "mobile_app"
+    ):
         raise Rejected("not_allowed")
     notifier = hass.data.get("mobile_app", {}).get("notify")
     webhook = entry.data.get("webhook_id")
